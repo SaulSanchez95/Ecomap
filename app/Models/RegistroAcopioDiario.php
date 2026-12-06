@@ -13,6 +13,7 @@ class RegistroAcopioDiario extends Model
         'fk_id_centro',
         'fk_id_material',
         'fk_id_usuario_registra',
+        'fk_id_solicitud',
         'cantidad_recibida',
         'fecha',
         'observaciones',
@@ -44,12 +45,21 @@ class RegistroAcopioDiario extends Model
         );
     }
 
-    // Usuario que registró la recepción.
+    // Usuario encargado que registró la recepción.
     public function usuarioRegistra(): BelongsTo
     {
         return $this->belongsTo(
             User::class,
             'fk_id_usuario_registra'
+        );
+    }
+
+    // Solicitud ciudadana a la que corresponde la recepción, cuando existe.
+    public function solicitud(): BelongsTo
+    {
+        return $this->belongsTo(
+            SolicitudAcopio::class,
+            'fk_id_solicitud'
         );
     }
 }

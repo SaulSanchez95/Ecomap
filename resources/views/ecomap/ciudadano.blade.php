@@ -1,4 +1,3 @@
-
 @extends('ecomap.layout')
 
 @section('title', 'EcoMap | Portal ciudadano')
@@ -8,7 +7,9 @@
 <section class="page-banner">
     <div class="container">
         <span class="tag">PORTAL CIUDADANO</span>
+
         <h1>Encuentra dónde reciclar</h1>
+
         <p>
             Consulta centros de acopio disponibles y descubre
             qué materiales reciben.
@@ -115,6 +116,7 @@
             @empty
 
                 <div class="form-card">
+
                     <h3>No encontramos centros de acopio</h3>
 
                     <p>
@@ -128,6 +130,7 @@
                     >
                         Ver todos los centros
                     </a>
+
                 </div>
 
             @endforelse
@@ -154,6 +157,72 @@
         >
             Registrar preinscripción
         </a>
+
+    </div>
+</section>
+
+{{-- Reportes del ciudadano --}}
+<section class="section">
+    <div class="container">
+
+        <h2>Mis reportes</h2>
+
+        <p class="section-description">
+            Consulta tu historial de solicitudes, las entregas que los centros han confirmado
+            y un resumen de tu participación en EcoMap.
+        </p>
+
+        <div class="dashboard-grid">
+
+            <div class="form-card">
+                <h3>Mis solicitudes</h3>
+
+                <p>
+                    Consulta los avisos de acopio que has enviado,
+                    sus materiales y cantidades estimadas.
+                </p>
+
+                <a
+                    href="{{ route('ciudadano.reportes.solicitudes') }}"
+                    class="btn-primary"
+                >
+                    Generar reporte
+                </a>
+            </div>
+
+            <div class="form-card">
+                <h3>Mis entregas</h3>
+
+                <p>
+                    Consulta las recepciones reales que los encargados
+                    han vinculado con tus solicitudes.
+                </p>
+
+                <a
+                    href="{{ route('ciudadano.reportes.entregas') }}"
+                    class="btn-primary"
+                >
+                    Generar reporte
+                </a>
+            </div>
+
+            <div class="form-card">
+                <h3>Mi participación</h3>
+
+                <p>
+                    Compara tus cantidades estimadas con los materiales
+                    que los centros registraron como recibidos.
+                </p>
+
+                <a
+                    href="{{ route('ciudadano.reportes.participacion') }}"
+                    class="btn-primary"
+                >
+                    Generar reporte
+                </a>
+            </div>
+
+        </div>
 
     </div>
 </section>

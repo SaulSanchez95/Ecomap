@@ -3,13 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Models\CentroAcopio;
+use App\Models\Material;
 use App\Models\RegistroAcopioDiario;
+use App\Models\SolicitudAcopio;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class RegistroAcopioDiarioController extends Controller
 {
-    // Verifica que el usuario sea dueño.
     private function verificarDueno(Request $request): void
     {
         abort_unless(
@@ -25,13 +27,20 @@ class RegistroAcopioDiarioController extends Controller
     {
         $this->verificarDueno($request);
 
-        $registros = RegistroAcopioDiario::whereHas('centro', function ($query) use ($request) {
-            $query->where('fk_id_usuario', $request->user()->id);
-        })
+        $registros = RegistroAcopioDiario::whereHas(
+            'centro',
+            function ($query) use ($request) {
+                $query->where(
+                    'fk_id_usuario',
+                    $request->user()->id
+                );
+            }
+        )
             ->with([
                 'centro',
                 'material',
                 'usuarioRegistra',
+                'solicitud.ciudadano',
             ])
             ->orderByDesc('fecha')
             ->orderByDesc('id')
@@ -56,13 +65,41 @@ class RegistroAcopioDiarioController extends Controller
             ->orderBy('nombre')
             ->get();
 
+        // Solicitudes recibidas por los centros que pertenecen al dueño.
+        $solicitudes = DB::table('solicitudes_acopio as s')
+            ->join(
+                'users as u',
+                'u.id',
+                '=',
+                's.fk_id_usuario'
+            )
+            ->whereIn(
+                's.fk_id_centro',
+                $centros->pluck('id')
+            )
+            ->orderByDesc('s.created_at')
+            ->get([
+                's.id',
+                's.fk_id_centro',
+                's.fecha_entrega_estimada',
+                'u.name as ciudadano',
+            ]);
+
+        $materiales = Material::where('activo', true)
+            ->orderBy('nombre')
+            ->get([
+                'id',
+                'nombre',
+                'unidad_medida',
+            ]);
+
         return view(
             'ecomap.registros.create',
-            compact('centros')
+            compact('centros', 'solicitudes', 'materiales')
         );
     }
 
-    // Guarda un registro de material recibido.
+    // Guarda una recepción real y, opcionalmente, la vincula con una solicitud.
     public function store(Request $request)
     {
         $this->verificarDueno($request);
@@ -82,6 +119,16 @@ class RegistroAcopioDiarioController extends Controller
                 'integer',
                 Rule::exists('materiales', 'id')
                     ->where('activo', true),
+            ],
+
+            'fk_id_solicitud' => [
+                'nullable',
+                'integer',
+                Rule::exists('solicitudes_acopio', 'id')
+                    ->where(
+                        'fk_id_centro',
+                        $request->input('fk_id_centro')
+                    ),
             ],
 
             'cantidad_recibida' => [
@@ -104,14 +151,13 @@ class RegistroAcopioDiarioController extends Controller
             ],
         ]);
 
-        // Recupera el centro y comprueba nuevamente su estado.
         $centro = CentroAcopio::with('materiales')
             ->where('fk_id_usuario', $request->user()->id)
             ->where('estado_validacion', 'validado')
             ->where('activo', true)
             ->findOrFail($datos['fk_id_centro']);
 
-        // Comprueba que el centro acepte el material seleccionado.
+        // El material debe ser aceptado por el centro.
         abort_unless(
             $centro->materiales->contains(
                 'id',
@@ -121,10 +167,31 @@ class RegistroAcopioDiarioController extends Controller
             'Este centro no acepta el material seleccionado.'
         );
 
+        $solicitudId = null;
+
+        if (!empty($datos['fk_id_solicitud'])) {
+            $solicitud = SolicitudAcopio::with('materiales')
+                ->where('fk_id_centro', $centro->id)
+                ->findOrFail($datos['fk_id_solicitud']);
+
+            // El material recibido debe estar incluido en la solicitud.
+            abort_unless(
+                $solicitud->materiales->contains(
+                    'id',
+                    (int) $datos['fk_id_material']
+                ),
+                422,
+                'El material recibido no forma parte de la solicitud seleccionada.'
+            );
+
+            $solicitudId = $solicitud->id;
+        }
+
         RegistroAcopioDiario::create([
             'fk_id_centro' => $datos['fk_id_centro'],
             'fk_id_material' => $datos['fk_id_material'],
             'fk_id_usuario_registra' => $request->user()->id,
+            'fk_id_solicitud' => $solicitudId,
             'cantidad_recibida' => $datos['cantidad_recibida'],
             'fecha' => $datos['fecha'],
             'observaciones' => $datos['observaciones'] ?? null,
@@ -138,18 +205,25 @@ class RegistroAcopioDiarioController extends Controller
             );
     }
 
-    // Muestra los detalles de un registro.
+    // Muestra los detalles de un registro perteneciente a un centro del dueño.
     public function show(Request $request, string $id)
     {
         $this->verificarDueno($request);
 
-        $registro = RegistroAcopioDiario::whereHas('centro', function ($query) use ($request) {
-            $query->where('fk_id_usuario', $request->user()->id);
-        })
+        $registro = RegistroAcopioDiario::whereHas(
+            'centro',
+            function ($query) use ($request) {
+                $query->where(
+                    'fk_id_usuario',
+                    $request->user()->id
+                );
+            }
+        )
             ->with([
                 'centro',
                 'material',
                 'usuarioRegistra',
+                'solicitud.ciudadano',
             ])
             ->findOrFail($id);
 

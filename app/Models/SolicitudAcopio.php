@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SolicitudAcopio extends Model
 {
@@ -52,5 +53,14 @@ class SolicitudAcopio extends Model
             'fk_id_solicitud',
             'fk_id_material'
         )->withPivot('cantidad_estimada');
+    }
+
+    // Recepciones reales asociadas con esta solicitud.
+    public function registrosDiarios(): HasMany
+    {
+        return $this->hasMany(
+            RegistroAcopioDiario::class,
+            'fk_id_solicitud'
+        );
     }
 }
